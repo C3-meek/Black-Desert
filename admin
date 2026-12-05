@@ -1,0 +1,64 @@
+<!-- 構造：<!DOCTYPE html>〜</html> まで（管理用シェル：form.html / fishing-admin.html をタブで切替。ログインは同一Supabaseのセッションを共有） -->
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>黒い砂漠 図鑑 管理</title>
+<style>
+  :root { --bg:#f5f4f0; --card:#fff; --text:#1a1a1a; --line:#e0ddd5; --accent:#1a1a1a; --link:#3a5aad; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#12151c; --card:#1b2029; --text:#e8ecf3; --line:#2c3340; --accent:#5b9dff; --link:#5b9dff; }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { display: flex; flex-direction: column; background: var(--bg); color: var(--text);
+         font-family: "Noto Sans JP", "Hiragino Sans", sans-serif; }
+  .site-tabs { display: flex; gap: 6px; align-items: center; padding: 8px 16px; background: var(--card);
+               border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .site-tabs button { padding: 7px 18px; border: 1px solid var(--line); border-radius: 20px;
+                      background: var(--card); color: var(--text); font-size: 13px; cursor: pointer; }
+  .site-tabs button.active { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+  .site-tabs a { margin-left: auto; font-size: 12px; color: var(--link); text-decoration: none; }
+  .frames { flex: 1; position: relative; min-height: 0; }
+  .frames iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: var(--bg); }
+  .frames iframe.hidden { display: none; }
+</style>
+</head>
+<body>
+  <nav class="site-tabs">
+    <button type="button" data-tab="recipe" class="active">🍳 レシピ入力</button>
+    <button type="button" data-tab="fishing">🎣 釣り記録</button>
+    <a href="index.html" target="_blank" rel="noopener">公開ページへ ↗</a>
+  </nav>
+  <div class="frames">
+    <iframe id="frame-recipe" title="レシピ入力フォーム"></iframe>
+    <iframe id="frame-fishing" title="釣り記録管理" class="hidden"></iframe>
+  </div>
+
+<script>
+// タブ名 → 表示するページ（同じフォルダに置く）
+const PAGES = { recipe: "form.html", fishing: "fishing-admin.html" };
+
+function show(name) {
+  if (!PAGES[name]) name = "recipe";
+  document.querySelectorAll(".site-tabs button").forEach((b) =>
+    b.classList.toggle("active", b.dataset.tab === name));
+  Object.keys(PAGES).forEach((k) => {
+    const f = document.getElementById("frame-" + k);
+    const on = k === name;
+    f.classList.toggle("hidden", !on);
+    if (on && !f.getAttribute("src")) f.src = PAGES[k]; // 初めて開いたときだけ読み込む
+  });
+  history.replaceState(null, "", "#" + name);
+}
+
+document.querySelectorAll(".site-tabs button").forEach((b) =>
+  b.addEventListener("click", () => show(b.dataset.tab)));
+window.addEventListener("hashchange", () => show(location.hash.slice(1)));
+show(location.hash.slice(1));
+</script>
+</body>
+</html>
+<!-- #END_OF_HTML -->
