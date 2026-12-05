@@ -1,0 +1,246 @@
+<!-- 構造：<!DOCTYPE html>〜</html> まで（公開用：閲覧・検索のみ。記録の追加/削除は admin.html） -->
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>黒い砂漠 釣り図鑑</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --text: #1d2330; --sub: #667085;
+    --line: #e1e5ec; --accent: #1f6feb; --danger: #d92d20;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151c; --card: #1b2029; --text: #e8ecf3; --sub: #98a2b3;
+      --line: #2c3340; --accent: #5b9dff; --danger: #f97066;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, "Hiragino Sans", "Meiryo", sans-serif;
+         background: var(--bg); color: var(--text); line-height: 1.6; }
+  main { max-width: 900px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 20px; margin: 8px 0 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+          padding: 14px; margin-bottom: 16px; }
+  input { width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 6px;
+          background: var(--bg); color: var(--text); font-size: 14px; }
+  button { padding: 8px 14px; border: 0; border-radius: 6px; background: var(--accent);
+           color: #fff; font-size: 14px; cursor: pointer; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+  .tabs button { background: var(--card); color: var(--text); border: 1px solid var(--line); }
+  .tabs button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--sub); font-weight: 600; font-size: 12px; }
+  .wrap { overflow-x: auto; }
+  .muted { color: var(--sub); font-size: 12px; }
+  .msg { font-size: 13px; color: var(--danger); min-height: 18px; }
+  .tag { display: inline-block; padding: 1px 8px; border-radius: 99px; background: var(--bg);
+         border: 1px solid var(--line); font-size: 12px; margin: 2px 4px 2px 0; }
+  .gbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 12px; }
+  .gbar .lbl { font-size: 12px; color: var(--sub); margin-right: 2px; }
+  .gbtn { background: var(--card); border: 2px solid var(--line); border-radius: 99px; padding: 2px 12px; font-size: 14px; }
+  .gbtn.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 15%, transparent); }
+  .gbtn.clear { color: var(--sub); border-width: 1px; font-size: 12px; font-weight: 400; }
+  .item { display: inline-block; vertical-align: top; margin: 0 8px 8px 0; max-width: 100%; }
+  .gt { font-weight: 700; }
+  .gt-白 { color: #fff; -webkit-text-stroke: 0.6px #8a94a3; }
+  .gt-緑 { color: #2da44e; }
+  .gt-青 { color: #1f6feb; }
+  .gt-黄 { color: #d4a000; }
+  .gt-赤 { color: #e5342b; }
+
+  .thumb { width: 56px; height: 56px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line);
+           margin: 4px 4px 0 0; cursor: pointer; vertical-align: top; }
+  .thumb.lg { width: 72px; height: 72px; }
+  .warn { background: #fff4e5; color: #8a4b00; padding: 10px; border-radius: 8px; font-size: 13px; margin-bottom: 12px; }
+  .grade { display: inline-block; padding: 0 8px; border-radius: 99px; font-size: 12px; border: 1px solid var(--line); }
+  .grade-白 { background: #ffffff; color: #333; }
+  .grade-緑 { background: #3fb950; color: #fff; border-color: #3fb950; }
+  .grade-青 { background: #388bfd; color: #fff; border-color: #388bfd; }
+  .grade-黄 { background: #e3b341; color: #333; border-color: #e3b341; }
+  .grade-赤 { background: #f85149; color: #fff; border-color: #f85149; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>🎣 黒い砂漠 釣り図鑑</h1>
+
+  <div id="configWarn" class="warn hidden">
+    index.html 内の SUPABASE_URL と SUPABASE_ANON_KEY を設定してください。
+  </div>
+  <div id="msg" class="msg"></div>
+
+  <div class="tabs">
+    <button data-tab="byFish" class="active">魚から探す</button>
+    <button data-tab="byRegion">地域から見る</button>
+    <button data-tab="all">全記録</button>
+  </div>
+
+  <div class="gbar" id="gradeBar"><span class="lbl">等級:</span>
+    <button type="button" class="gbtn gt gt-白" data-grade="白">白</button>
+    <button type="button" class="gbtn gt gt-緑" data-grade="緑">緑</button>
+    <button type="button" class="gbtn gt gt-青" data-grade="青">青</button>
+    <button type="button" class="gbtn gt gt-黄" data-grade="黄">黄</button>
+    <button type="button" class="gbtn gt gt-赤" data-grade="赤">赤</button>
+    <button type="button" class="gbtn clear" id="gradeClear">解除</button></div>
+  <section class="card" id="view"></section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+// ===== 設定（anon key は公開前提の鍵。閲覧専用） =====
+const SUPABASE_URL = "https://honrgeombcgkcsnwimey.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_adT2MPPsuZFpYusDSC9WoA_n-dOESDj";
+// ====================================================
+
+const BUCKET = "fish-images";
+const configured = !SUPABASE_URL.includes("YOUR-PROJECT");
+if (!configured) document.getElementById("configWarn").classList.remove("hidden");
+const sb = configured ? supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+
+let records = [];
+let currentTab = "byFish";
+let searchText = "";
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const uniqSorted = (arr) => [...new Set(arr.filter(Boolean))].sort((a, b) => a.localeCompare(b, "ja"));
+const imgUrl = (path) => sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+
+async function load() {
+  if (!sb) return render();
+  const { data, error } = await sb.from("fishing_records")
+    .select("*").order("created_at", { ascending: false }).limit(5000);
+  if (error) { $("msg").textContent = "読み込みエラー: " + error.message; return; }
+  records = data;
+  render();
+}
+
+function groupCount(list, keyFn) {
+  const m = new Map();
+  list.forEach((r) => { const k = keyFn(r); m.set(k, (m.get(k) || 0) + 1); });
+  return [...m.entries()].sort((a, b) => b[1] - a[1]);
+}
+
+const GRADE_ORDER = ["白", "緑", "青", "黄", "赤"];
+const gradeText = (g) => (g ? `<span class="gt gt-${esc(g)}">${esc(g)}</span>` : "");
+const sortGrades = (arr) => uniqSorted(arr).sort((a, b) => GRADE_ORDER.indexOf(a) - GRADE_ORDER.indexOf(b));
+// 等級は魚ごとに共通なので、その魚の全記録からまとめて1回だけ出す
+const fishGradeHtml = (fishName) =>
+  sortGrades(records.filter((r) => r.fish_name === fishName).map((r) => r.grade)).map(gradeText).join("/");
+
+function condLine(list) {
+  const parts = [];
+  const t = uniqSorted(list.map((r) => r.time_of_day));
+  const w = uniqSorted(list.map((r) => r.weather));
+  const b = uniqSorted(list.map((r) => r.bait));
+  const d = uniqSorted(list.map((r) => r.rod));
+  if (t.length) parts.push("時間帯: " + t.join("/"));
+  if (w.length) parts.push("天候: " + w.join("/"));
+  if (b.length) parts.push("餌: " + b.join("/"));
+  if (d.length) parts.push("竿: " + d.join("/"));
+  return parts.join(" ・ ");
+}
+
+// 1項目 = 角丸タグ（横並び）。withGrade=true のとき魚名の横に等級を表示
+function groupedCell(list, keyFn, withGrade) {
+  return groupCount(list, keyFn).map(([name]) => {
+    const sub = list.filter((r) => keyFn(r) === name);
+    const cond = condLine(sub);
+    const thumbs = sub.filter((r) => r.image_path).slice(0, 4)
+      .map((r) => `<img class="thumb" loading="lazy" src="${esc(imgUrl(r.image_path))}" data-full="${esc(imgUrl(r.image_path))}" alt="">`)
+      .join("");
+    const g = withGrade ? fishGradeHtml(name) : "";
+    return `<div class="item"><span class="tag">${esc(name)}${g ? " " + g : ""}</span>` +
+           (cond ? `<div class="muted">${esc(cond)}</div>` : "") +
+           (thumbs ? `<div>${thumbs}</div>` : "") + `</div>`;
+  }).join("");
+}
+
+function searchBox(ph) {
+  return `<input id="q" value="${esc(searchText)}" placeholder="${ph}" style="margin-bottom:12px">`;
+}
+
+function render() {
+  const v = $("view");
+  const q = searchText.trim().toLowerCase();
+
+  if (currentTab === "byFish") {
+    const filtered = byGrade().filter((r) => (r.fish_name + " " + (r.grade || "")).toLowerCase().includes(q));
+    const fishes = uniqSorted(filtered.map((r) => r.fish_name));
+    v.innerHTML = searchBox("魚介名・等級で検索") + (fishes.length ? `<div class="wrap"><table>
+      <tr><th>魚介</th><th>釣れた地域</th></tr>
+      ${fishes.map((f) => {
+        const list = filtered.filter((r) => r.fish_name === f);
+        const g = fishGradeHtml(f);
+        return `<tr><td>${esc(f)}${g ? `<div class="muted">等級: ${g}</div>` : ""}</td><td>${groupedCell(list, (r) => r.region, false)}</td></tr>`;
+      }).join("")}</table></div>` : `<p class="muted">記録がありません</p>`);
+  }
+
+  if (currentTab === "byRegion") {
+    const filtered = byGrade().filter((r) => r.region.toLowerCase().includes(q));
+    const regions = uniqSorted(filtered.map((r) => r.region));
+    v.innerHTML = searchBox("地域名で検索") + (regions.length ? `<div class="wrap"><table>
+      <tr><th>地域</th><th>釣れた魚介</th></tr>
+      ${regions.map((g) => {
+        const list = filtered.filter((r) => r.region === g);
+        return `<tr><td>${esc(g)}</td><td>${groupedCell(list, (r) => r.fish_name, true)}</td></tr>`;
+      }).join("")}</table></div>` : `<p class="muted">記録がありません</p>`);
+  }
+
+  if (currentTab === "all") {
+    const filtered = byGrade().filter((r) =>
+      [r.fish_name, r.grade, r.region, r.spot, r.time_of_day, r.weather, r.bait, r.rod, r.note]
+        .join(" ").toLowerCase().includes(q));
+    v.innerHTML = searchBox("魚・地域・条件・メモで検索") + (filtered.length ? `<div class="wrap"><table>
+      <tr><th>画像</th><th>日時</th><th>魚介</th><th>等級</th><th>地域</th><th>釣り場</th><th>条件</th><th>メモ</th></tr>
+      ${filtered.map((r) => `<tr>
+        <td>${r.image_path ? `<img class="thumb lg" loading="lazy" src="${esc(imgUrl(r.image_path))}" data-full="${esc(imgUrl(r.image_path))}" alt="">` : ""}</td>
+        <td class="muted">${new Date(r.created_at).toLocaleString("ja-JP")}</td>
+        <td>${esc(r.fish_name)}</td><td>${gradeText(r.grade)}</td><td>${esc(r.region)}</td><td>${esc(r.spot)}</td>
+        <td class="muted">${esc(condLine([r]))}</td><td>${esc(r.note)}</td></tr>`).join("")}
+      </table></div>` : `<p class="muted">記録がありません</p>`);
+  }
+
+  const q2 = $("q");
+  if (q2) q2.addEventListener("input", (e) => {
+    searchText = e.target.value;
+    const pos = e.target.selectionStart;
+    render();
+    const n = $("q"); n.focus(); n.setSelectionRange(pos, pos);
+  });
+  v.querySelectorAll("img[data-full]").forEach((im) =>
+    im.addEventListener("click", () => window.open(im.dataset.full, "_blank", "noopener")));
+}
+
+document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => {
+  document.querySelectorAll(".tabs button").forEach((x) => x.classList.remove("active"));
+  b.classList.add("active");
+  currentTab = b.dataset.tab;
+  render();
+}));
+
+// ===== 等級フィルタ（複数選択可。未選択なら全て表示） =====
+const gradeFilter = new Set();
+const byGrade = () => (gradeFilter.size ? records.filter((r) => gradeFilter.has(r.grade)) : records);
+document.querySelectorAll("#gradeBar [data-grade]").forEach((b) => b.addEventListener("click", () => {
+  const g = b.dataset.grade;
+  if (gradeFilter.has(g)) gradeFilter.delete(g); else gradeFilter.add(g);
+  b.classList.toggle("active", gradeFilter.has(g));
+  render();
+}));
+$("gradeClear").addEventListener("click", () => {
+  gradeFilter.clear();
+  document.querySelectorAll("#gradeBar [data-grade]").forEach((b) => b.classList.remove("active"));
+  render();
+});
+
+load();
+</script>
+</body>
+</html>
+<!-- #END_OF_HTML -->
