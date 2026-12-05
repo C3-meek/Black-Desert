@@ -1,4 +1,4 @@
-<!-- 構造：<!DOCTYPE html>〜</html> まで（公開用：閲覧・検索のみ。記録の追加/削除は admin.html） -->
+<!-- 構造：<!DOCTYPE html>〜</html> まで（釣り図鑑・閲覧専用。「魚から探す」は 画像｜魚名・等級｜地域 の3列） -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -54,6 +54,8 @@
   .thumb { width: 56px; height: 56px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line);
            margin: 4px 4px 0 0; cursor: pointer; vertical-align: top; }
   .thumb.lg { width: 72px; height: 72px; }
+  .imgcol { width: 88px; }
+  .imgcol .thumb { margin: 0; }
   .warn { background: #fff4e5; color: #8a4b00; padding: 10px; border-radius: 8px; font-size: 13px; margin-bottom: 12px; }
   .grade { display: inline-block; padding: 0 8px; border-radius: 99px; font-size: 12px; border: 1px solid var(--line); }
   .grade-白 { background: #ffffff; color: #333; }
@@ -69,7 +71,7 @@
   <h1>🎣 黒い砂漠 釣り図鑑</h1>
 
   <div id="configWarn" class="warn hidden">
-    index.html 内の SUPABASE_URL と SUPABASE_ANON_KEY を設定してください。
+    fishing.html 内の SUPABASE_URL と SUPABASE_ANON_KEY を設定してください。
   </div>
   <div id="msg" class="msg"></div>
 
@@ -91,7 +93,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
-// ===== 設定（anon key は公開前提の鍵。閲覧専用） =====
+// ===== 設定（レシピ側と同じSupabaseの値を入れる。anon key は公開前提の鍵。閲覧専用） =====
 const SUPABASE_URL = "https://lqpkntzgtinjtqcpngzk.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_FbsNwalcXrC7bbmsDZ553g_JtoGID9A";
 // ====================================================
@@ -146,14 +148,14 @@ function condLine(list) {
   return parts.join(" ・ ");
 }
 
-// 1項目 = 角丸タグ（横並び）。withGrade=true のとき魚名の横に等級を表示
-function groupedCell(list, keyFn, withGrade) {
+// 1項目 = 角丸タグ（横並び）。withGrade=true のとき魚名の横に等級を表示。showThumbs=false で画像を出さない
+function groupedCell(list, keyFn, withGrade, showThumbs = true) {
   return groupCount(list, keyFn).map(([name]) => {
     const sub = list.filter((r) => keyFn(r) === name);
     const cond = condLine(sub);
-    const thumbs = sub.filter((r) => r.image_path).slice(0, 4)
+    const thumbs = showThumbs ? sub.filter((r) => r.image_path).slice(0, 4)
       .map((r) => `<img class="thumb" loading="lazy" src="${esc(imgUrl(r.image_path))}" data-full="${esc(imgUrl(r.image_path))}" alt="">`)
-      .join("");
+      .join("") : "";
     const g = withGrade ? fishGradeHtml(name) : "";
     return `<div class="item"><span class="tag">${esc(name)}${g ? " " + g : ""}</span>` +
            (cond ? `<div class="muted">${esc(cond)}</div>` : "") +
@@ -173,11 +175,17 @@ function render() {
     const filtered = byGrade().filter((r) => (r.fish_name + " " + (r.grade || "")).toLowerCase().includes(q));
     const fishes = uniqSorted(filtered.map((r) => r.fish_name));
     v.innerHTML = searchBox("魚介名・等級で検索") + (fishes.length ? `<div class="wrap"><table>
-      <tr><th>魚介</th><th>釣れた地域</th></tr>
+      <tr><th class="imgcol">画像</th><th>魚介 / 等級</th><th>釣れた地域</th></tr>
       ${fishes.map((f) => {
         const list = filtered.filter((r) => r.fish_name === f);
         const g = fishGradeHtml(f);
-        return `<tr><td>${esc(f)}${g ? `<div class="muted">等級: ${g}</div>` : ""}</td><td>${groupedCell(list, (r) => r.region, false)}</td></tr>`;
+        const img = list.find((r) => r.image_path);
+        const imgHtml = img
+          ? `<img class="thumb lg" loading="lazy" src="${esc(imgUrl(img.image_path))}" data-full="${esc(imgUrl(img.image_path))}" alt="">`
+          : "";
+        return `<tr><td class="imgcol">${imgHtml}</td>
+          <td>${esc(f)}${g ? `<div class="muted">等級: ${g}</div>` : ""}</td>
+          <td>${groupedCell(list, (r) => r.region, false, false)}</td></tr>`;
       }).join("")}</table></div>` : `<p class="muted">記録がありません</p>`);
   }
 
